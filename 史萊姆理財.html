@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>史萊姆理財 BY:Mingna星櫻雪</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="史萊姆理財">
+
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+  margin:0;
+  font-family:"Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto;
+  background: linear-gradient(#bfe9ff,#d8f2ff);
+}
+
+.container{
+  max-width:800px;
+  margin:20px auto;
+  background:white;
+  border-radius:30px;
+  padding:16px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.1);
+}
+
+/* ==== 史萊姆外框風格 ==== */
+.slime-box{
+  background: linear-gradient(#c7e9ff,#e6f7ff);
+  border-radius:50px;
+  padding:14px;
+  margin:10px 0;
+  box-shadow: inset 0 0 10px rgba(255,255,255,0.8);
+  border: 2px solid #9fd7ff;
+}
+
+/* 標題 */
+h1{
+  text-align:center;
+  color:#2f80ff;
+}
+
+/* 按鈕像史萊姆 */
+button{
+  background: linear-gradient(#6ec6ff,#3fa9ff);
+  color:white;
+  border:none;
+  padding:10px;
+  border-radius:20px;
+  font-size:16px;
+  box-shadow:0 3px 6px rgba(0,0,0,0.15);
+}
+
+button:active{
+  transform: scale(0.95);
+}
+
+/* 輸入框 */
+input, select{
+  padding:8px;
+  border-radius:12px;
+  border:1px solid #9fd7ff;
+  font-size:16px;
+}
+
+/* 表格 */
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:14px;
+}
+
+th,td{
+  padding:6px;
+  border-bottom:1px solid #ddd;
+}
+
+/* 刪除按鈕（粉紅臉頰風） */
+.delete-btn{
+  background: linear-gradient(#ff9aa2,#ff758f);
+}
+
+/* 圓餅圖 */
+canvas{
+  max-width:100%;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>💧 史萊姆理財<br>
+<small>BY:Mingna星櫻雪</small></h1>
+
+<div class="slime-box">
+<h3>💰 目前餘額</h3>
+<h2 id="balance">0 元</h2>
+</div>
+
+<div class="slime-box">
+<h3>➕ 新增交易</h3>
+
+<input id="amount" type="number" placeholder="金額">
+
+<select id="type">
+  <option value="income">收入</option>
+  <option value="expense">支出</option>
+</select>
+
+<select id="category">
+  <option>獎勵</option>
+  <option>紅包</option>
+  <option>飲食</option>
+  <option>交通</option>
+  <option>娛樂</option>
+  <option>購物</option>
+  <option>其他</option>
+</select>
+
+<input id="note" placeholder="備註">
+<button onclick="addRecord()">💧 新增</button>
+</div>
+
+<div class="slime-box">
+<h3>📜 交易紀錄</h3>
+<table>
+<thead>
+<tr>
+<th>類型</th><th>分類</th><th>金額</th><th>備註</th><th>刪除</th>
+</tr>
+</thead>
+<tbody id="tableBody"></tbody>
+</table>
+</div>
+
+<div class="slime-box">
+<h3>📊 拿的和花的比例</h3>
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+
+<script>
+let records = JSON.parse(localStorage.getItem("slimeMoney") || "[]");
+
+function save(){
+  localStorage.setItem("slimeMoney", JSON.stringify(records));
+}
+
+function calcBalance(){
+  let b = 0;
+  records.forEach(r=>{
+    b += r.type=="income" ? r.amount : -r.amount;
+  });
+  document.getElementById("balance").innerText = b + " 元";
+}
+
+function renderTable(){
+  const body = document.getElementById("tableBody");
+  body.innerHTML = "";
+
+  records.forEach((r,i)=>{
+    const tr = document.createElement("tr");
+
+    tr.innerHTML = `
+      <td>${r.type=="income"?"收入":"支出"}</td>
+      <td>${r.category}</td>
+      <td>${r.amount}</td>
+      <td>${r.note}</td>
+      <td><button class="delete-btn" onclick="deleteRecord(${i})">刪除</button></td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+function deleteRecord(i){
+  records.splice(i,1);
+  save();
+  calcBalance();
+  renderTable();
+  drawChart();
+}
+
+let chartInstance = null;
+
+function drawChart(){
+  let income = 0, expense = 0;
+
+  records.forEach(r=>{
+    if(r.type=="income") income += r.amount;
+    else expense += r.amount;
+  });
+
+  const ctx = document.getElementById("chart");
+
+  if(chartInstance) chartInstance.destroy();
+
+  chartInstance = new Chart(ctx,{
+    type:"pie",
+    data:{
+      labels:["收入","支出"],
+      datasets:[{ data:[income,expense] }]
+    }
+  });
+}
+
+function addRecord(){
+  const amount = Number(document.getElementById("amount").value);
+  const type = document.getElementById("type").value;
+  const category = document.getElementById("category").value;
+  const note = document.getElementById("note").value || "無";
+
+  if(!amount){
+    alert("請輸入金額喔！");
+    return;
+  }
+
+  records.push({amount,type,category,note});
+  save();
+  calcBalance();
+  renderTable();
+  drawChart();
+
+  document.getElementById("amount").value="";
+  document.getElementById("note").value="";
+}
+
+// 初始載入
+calcBalance();
+renderTable();
+drawChart();
+</script>
+
+</body>
+</html>
