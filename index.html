@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>史萊姆理財 BY:Mingna星櫻雪</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="史萊姆理財">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+  margin:0;
+  font-family:"Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto;
+  background: linear-gradient(#bfe9ff,#d8f2ff);
+}
+
+/* 會動的史萊姆 */
+.slime-header{
+  width:240px;
+  height:140px;
+  margin:20px auto;
+  position:relative;
+  background: radial-gradient(circle at 30% 30%, #e8f7ff, #8ad3ff);
+  border-radius: 70% 60% 65% 70%;
+  box-shadow: inset 0 0 15px rgba(255,255,255,0.8),
+              0 4px 10px rgba(0,0,0,0.1);
+  animation: wobble 3s ease-in-out infinite;
+}
+
+/* 眼睛 */
+.eye{
+  position:absolute;
+  width:26px;
+  height:26px;
+  background:white;
+  border-radius:50%;
+  top:40px;
+  box-shadow: inset -4px -4px 6px rgba(0,0,0,0.1);
+}
+.eye::after{
+  content:"";
+  position:absolute;
+  width:10px;
+  height:10px;
+  background:black;
+  border-radius:50%;
+  right:4px;
+  bottom:6px;
+}
+
+.eye.left{ left:70px; }
+.eye.right{ right:70px; }
+
+/* 小嘴巴 */
+.mouth{
+  position:absolute;
+  width:30px;
+  height:12px;
+  border-bottom:3px solid #2f80ff;
+  border-radius:0 0 20px 20px;
+  left:50%;
+  transform:translateX(-50%);
+  top:78px;
+}
+
+/* 臉頰 */
+.cheek{
+  position:absolute;
+  width:22px;
+  height:10px;
+  background:rgba(255,150,170,0.6);
+  border-radius:50%;
+  top:75px;
+}
+.cheek.left{ left:40px; }
+.cheek.right{ right:40px; }
+
+/* 晃動動畫 */
+@keyframes wobble{
+  0%{ transform:scale(1) rotate(0deg); }
+  25%{ transform:scale(1.03,0.97) rotate(-1deg); }
+  50%{ transform:scale(0.97,1.03) rotate(1deg); }
+  75%{ transform:scale(1.02,0.98) rotate(-1deg); }
+  100%{ transform:scale(1) rotate(0deg); }
+}
+
+.container{
+  max-width:800px;
+  margin:0 auto 30px;
+  background:white;
+  border-radius:30px;
+  padding:16px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.1);
+}
+
+.slime-box{
+  background: linear-gradient(#c7e9ff,#e6f7ff);
+  border-radius:50px;
+  padding:14px;
+  margin:10px 0;
+  box-shadow: inset 0 0 10px rgba(255,255,255,0.8);
+  border: 2px solid #9fd7ff;
+}
+
+button{
+  background: linear-gradient(#6ec6ff,#3fa9ff);
+  color:white;
+  border:none;
+  padding:10px;
+  border-radius:20px;
+  font-size:16px;
+}
+
+input, select{
+  padding:8px;
+  border-radius:12px;
+  border:1px solid #9fd7ff;
+  font-size:16px;
+}
+
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:14px;
+}
+th,td{
+  padding:6px;
+  border-bottom:1px solid #ddd;
+}
+canvas{ max-width:100%; }
+</style>
+</head>
+
+<body>
+
+<div class="slime-header">
+  <div class="eye left"></div>
+  <div class="eye right"></div>
+  <div class="mouth"></div>
+  <div class="cheek left"></div>
+  <div class="cheek right"></div>
+</div>
+
+<div class="container">
+
+<h1 style="text-align:center;color:#2f80ff">
+💧 史萊姆理財<br>
+<small>BY:Mingna星櫻雪</small>
+</h1>
+
+<div class="slime-box">
+<h3>💰 目前餘額</h3>
+<h2 id="balance">0 元</h2>
+</div>
+
+<div class="slime-box">
+<h3>➕ 新增交易</h3>
+
+<input id="amount" type="number" placeholder="金額">
+
+<select id="type">
+  <option value="income">收入</option>
+  <option value="expense">支出</option>
+</select>
+
+<select id="category">
+  <option>獎勵</option>
+  <option>飲食</option>
+  <option>交通</option>
+  <option>娛樂</option>
+  <option>購物</option>
+  <option>其他</option>
+</select>
+
+<input id="note" placeholder="備註">
+<button onclick="addRecord()">💧 新增</button>
+</div>
+
+<div class="slime-box">
+<h3>📜 交易紀錄</h3>
+<table>
+<thead>
+<tr>
+<th>類型</th><th>分類</th><th>金額</th><th>備註</th>
+</tr>
+</thead>
+<tbody id="tableBody"></tbody>
+</table>
+</div>
+
+<div class="slime-box">
+<h3>📊 買的跟花的比例</h3>
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+
+<script>
+let records = JSON.parse(localStorage.getItem("slimeMoney") || "[]");
+
+function save(){
+  localStorage.setItem("slimeMoney", JSON.stringify(records));
+}
+
+function calcBalance(){
+  let b = 0;
+  records.forEach(r=>{
+    b += r.type=="income" ? r.amount : -r.amount;
+  });
+  document.getElementById("balance").innerText = b + " 元";
+}
+
+function renderTable(){
+  const body = document.getElementById("tableBody");
+  body.innerHTML = "";
+
+  records.forEach((r,i)=>{
+    const tr = document.createElement("tr");
+
+    tr.innerHTML = `
+      <td>${r.type=="income"?"收入":"支出"}</td>
+      <td>${r.category}</td>
+      <td>${r.amount}</td>
+      <td>${r.note}</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+let chartInstance = null;
+
+function drawChart(){
+  let income = 0, expense = 0;
+
+  records.forEach(r=>{
+    if(r.type=="income") income += r.amount;
+    else expense += r.amount;
+  });
+
+  const ctx = document.getElementById("chart");
+
+  if(chartInstance) chartInstance.destroy();
+
+  chartInstance = new Chart(ctx,{
+    type:"pie",
+    data:{
+      labels:["買的","花的"],
+      datasets:[{ data:[income,expense] }]
+    }
+  });
+}
+
+function addRecord(){
+  const amount = Number(document.getElementById("amount").value);
+  const type = document.getElementById("type").value;
+  const category = document.getElementById("category").value;
+  const note = document.getElementById("note").value || "無";
+
+  if(!amount){
+    alert("請輸入金額！");
+    return;
+  }
+
+  records.push({amount,type,category,note});
+  save();
+  calcBalance();
+  renderTable();
+  drawChart();
+}
+calcBalance();
+renderTable();
+drawChart();
+</script>
+
+</body>
+</html>
